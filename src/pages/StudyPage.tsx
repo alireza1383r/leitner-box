@@ -19,6 +19,13 @@ import type {
 const CARD_TIME_LIMIT_MS = 15_000;
 const WARNING_THRESHOLD_MS = 5_000;
 
+interface AnswerHistoryEntry {
+  cardBefore: Flashcard;
+  cardAfter: Flashcard;
+  sessionBefore: StudySession;
+  sessionAfter: StudySession;
+}
+
 interface StudyPageProps {
   decks: Deck[];
   cards: Flashcard[];
@@ -49,13 +56,14 @@ export function StudyPage({
   const [chosenMode, setChosenMode] = useState<StudyMode>(settings.defaultStudyMode);
   const [isAnswerRevealed, setIsAnswerRevealed] = useState(false);
   const [summary, setSummary] = useState<SessionSummary | null>(null);
+  const [undoStack, setUndoStack] = useState<AnswerHistoryEntry[]>([]);
+  const [redoStack, setRedoStack] = useState<AnswerHistoryEntry[]>([]);
 
   const [timerState, setTimerState] = useState<{
     stepKey: string;
     remainingMs: number;
   }>({ stepKey: '', remainingMs: CARD_TIME_LIMIT_MS });
 
-  // قفل همگام برای جلوگیری از ثبت تکراری پاسخ در کلیک سریع یا پایان زمان
   const answeredStepRef = useRef<string | null>(null);
 
   const effectiveSelectedDeckId = useMemo(() => {
@@ -106,6 +114,8 @@ export function StudyPage({
       const currentCardId = activeSession.cardIds[activeSession.currentIndex];
       const currentCard = cards.find((c) => c.id === currentCardId);
       if (!currentCard) {
+        setUndoStack([]);
+        setRedoStack([]);
         onEndSession();
         return;
       }
@@ -130,6 +140,8 @@ export function StudyPage({
           timedOutCount: nextTimedOut,
           boxChangedCount: nextBoxChanged,
         };
+        setUndoStack([]);
+        setRedoStack([]);
         onRecordAnswer(result.updatedCard, null);
         setIsAnswerRevealed(false);
         setSummary(buildSummary(completedSession, false));
@@ -142,12 +154,62 @@ export function StudyPage({
           timedOutCount: nextTimedOut,
           boxChangedCount: nextBoxChanged,
         };
+
+        if (activeSession.mode === 'normal') {
+          setUndoStack((prev) => [
+            ...prev,
+            {
+              cardBefore: currentCard,
+              cardAfter: result.updatedCard,
+              sessionBefore: activeSession,
+              sessionAfter: nextSession,
+            },
+          ]);
+          setRedoStack([]);
+        }
+
         onRecordAnswer(result.updatedCard, nextSession);
         setIsAnswerRevealed(false);
       }
     },
     [activeSession, cards, settings.testMode, onRecordAnswer, onEndSession, buildSummary]
   );
+
+  const handleUndo = () => {
+    if (!activeSession || activeSession.mode !== 'normal' || undoStack.length === 0) {
+      return;
+    }
+    const lastEntry = undoStack[undoStack.length - 1];
+    if (!cards.some((c) => c.id === lastEntry.cardBefore.id)) {
+      setUndoStack([]);
+      setRedoStack([]);
+      return;
+    }
+
+    setUndoStack((prev) => prev.slice(0, -1));
+    setRedoStack((prev) => [...prev, lastEntry]);
+    answeredStepRef.current = null;
+    setIsAnswerRevealed(false);
+    onRecordAnswer(lastEntry.cardBefore, lastEntry.sessionBefore);
+  };
+
+  const handleRedo = () => {
+    if (!activeSession || activeSession.mode !== 'normal' || redoStack.length === 0) {
+      return;
+    }
+    const nextEntry = redoStack[redoStack.length - 1];
+    if (!cards.some((c) => c.id === nextEntry.cardAfter.id)) {
+      setUndoStack([]);
+      setRedoStack([]);
+      return;
+    }
+
+    setRedoStack((prev) => prev.slice(0, -1));
+    setUndoStack((prev) => [...prev, nextEntry]);
+    answeredStepRef.current = null;
+    setIsAnswerRevealed(false);
+    onRecordAnswer(nextEntry.cardAfter, nextEntry.sessionAfter);
+  };
 
   const timeoutHandlerRef = useRef<() => void>(() => {});
   useEffect(() => {
@@ -183,7 +245,6 @@ export function StudyPage({
     };
   }, [activeSessionId, activeSessionIndex, activeSessionMode]);
 
-  // ۱. نمایش صفحه نتیجه پس از پایان یا توقف زودهنگام جلسه
   if (summary) {
     const successRate =
       summary.reviewedCount === 0
@@ -265,7 +326,6 @@ export function StudyPage({
     );
   }
 
-  // ۲. نمایش جلسه فعال (یا ادامه جلسه نیمه‌تمام پس از بارگذاری دوباره)
   if (activeSession) {
     const currentCardId = activeSession.cardIds[activeSession.currentIndex];
     const currentCard = cards.find((c) => c.id === currentCardId);
@@ -285,6 +345,8 @@ export function StudyPage({
 
     const handleFinishEarly = () => {
       const earlySummary = buildSummary(activeSession, true);
+      setUndoStack([]);
+      setRedoStack([]);
       onEndSession();
       setIsAnswerRevealed(false);
       setSummary(earlySummary);
@@ -302,6 +364,9 @@ export function StudyPage({
         </div>
       );
     }
+
+    const canUndo = activeSession.mode === 'normal' && undoStack.length > 0;
+    const canRedo = activeSession.mode === 'normal' && redoStack.length > 0;
 
     return (
       <div className="study-container stack">
@@ -329,9 +394,37 @@ export function StudyPage({
             </div>
           </div>
 
-          <button type="button" className="btn" onClick={handleFinishEarly}>
-            پایان زودهنگام
-          </button>
+          <div className="row">
+            <button
+              type="button"
+              className="btn"
+              disabled={!canUndo}
+              onClick={handleUndo}
+              title={
+                activeSession.mode === 'timed'
+                  ? 'در حالت زمان‌دار غیرفعال است'
+                  : 'بازگردانی آخرین پاسخ'
+              }
+            >
+              بازگردانی (Undo)
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={!canRedo}
+              onClick={handleRedo}
+              title={
+                activeSession.mode === 'timed'
+                  ? 'در حالت زمان‌دار غیرفعال است'
+                  : 'اعمال دوباره پاسخ'
+              }
+            >
+              اعمال دوباره (Redo)
+            </button>
+            <button type="button" className="btn" onClick={handleFinishEarly}>
+              پایان زودهنگام
+            </button>
+          </div>
         </div>
 
         {activeSession.mode === 'timed' && (
@@ -417,7 +510,6 @@ export function StudyPage({
     );
   }
 
-  // ۳. صفحه انتخاب مجموعه و شروع جلسه جدید
   if (decks.length === 0) {
     return (
       <div className="study-container empty-state stack">
@@ -461,6 +553,8 @@ export function StudyPage({
     };
 
     answeredStepRef.current = null;
+    setUndoStack([]);
+    setRedoStack([]);
     setIsAnswerRevealed(false);
     setSummary(null);
     onStartSession(newSession);

@@ -6,6 +6,7 @@ import { DeckDetailPage } from './pages/DeckDetailPage';
 import { DecksPage } from './pages/DecksPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { StudyPage } from './pages/StudyPage';
+import { WrittenTestPage } from './pages/WrittenTestPage';
 
 export default function App() {
   const store = useLeitnerData();
@@ -95,7 +96,16 @@ export default function App() {
             }
           />
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+          <Route
+            path="/written-test"
+            element={
+              <WrittenTestPage
+                decks={store.data.decks}
+                cards={store.data.cards}
+              />
+            }
+          />
+        </Routes> 
       </main>
     </div>
   );

@@ -23,6 +23,9 @@ export function Navbar({ hasActiveSession, testMode }: NavbarProps) {
           <NavLink to="/study" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
             جلسه مطالعه {hasActiveSession ? '•' : ''}
           </NavLink>
+          <NavLink to="/written-test" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+            آزمون نوشتاری
+          </NavLink>
           <NavLink to="/cards" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
             همه کارت‌ها
           </NavLink>

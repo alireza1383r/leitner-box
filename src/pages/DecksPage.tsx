@@ -156,6 +156,9 @@ export function DecksPage({
                       <Link to={`/study?deckId=${deck.id}`} className="btn">
                         مطالعه
                       </Link>
+                      <Link to={`/written-test?deckId=${deck.id}`} className="btn">
+                        آزمون نوشتاری
+                      </Link>
                       <button
                         type="button"
                         className="btn"

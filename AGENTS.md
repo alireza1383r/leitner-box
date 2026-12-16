@@ -8,7 +8,7 @@
 
 ## Architecture & Coding Rules
 - **Strict Separation of Logic and UI:** Keep Leitner scheduling (`src/logic/leitner.ts`), Cloze parsing/diffing (`src/logic/cloze.ts`), and `LocalStorage`/JSON validation (`src/logic/storage.ts`) completely independent of React as pure TypeScript functions.
-- **Strict TypeScript:** Never use `as any` or `@ts-ignore`. Treat data from `LocalStorage` and imported JSON files as `unknown` and validate with explicit type guards.
+- **Strict TypeScript:** Never use `as` or `any` or `@ts-ignore`. Treat data from `LocalStorage` and imported JSON files as `unknown` and validate with explicit type guards.
 - **State Management:** Keep form and session state local to the component or its nearest common parent. Never overwrite the source card list with search/filter results—derive filtered views instead.
 - **Minimal Dependencies:** Do not add new packages without a clear need. Any added library must be justified in the final report.
 - **No Moving the Goalposts:** Never modify the Leitner transition table, interval rules, or validation checks just to make a test pass.

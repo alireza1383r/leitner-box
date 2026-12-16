@@ -5,6 +5,7 @@ import { AllCardsPage } from './pages/AllCardsPage';
 import { DeckDetailPage } from './pages/DeckDetailPage';
 import { DecksPage } from './pages/DecksPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { StudyPage } from './pages/StudyPage';
 
 export default function App() {
   const store = useLeitnerData();
@@ -59,9 +60,16 @@ export default function App() {
           <Route
             path="/study"
             element={
-              <div className="empty-state">
-                صفحه جلسه مطالعه در فاز ۵ پیاده‌سازی می‌شود.
-              </div>
+              <StudyPage
+                decks={store.data.decks}
+                cards={store.data.cards}
+                activeSession={store.data.activeSession}
+                settings={store.data.settings}
+                now={store.now}
+                onStartSession={store.setActiveSession}
+                onRecordAnswer={store.applyCardAndSessionUpdate}
+                onEndSession={() => store.setActiveSession(null)}
+              />
             }
           />
           <Route
